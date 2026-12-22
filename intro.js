@@ -190,57 +190,34 @@ const draw = (t, T) => {
 };
 
 // ---- the name, shot down -----------------------------------------------------------
-const logo = $q('#il'), name = $q('#name'), aim = $q('#aim'), rings = $q('#aimrings'), FX = $q('#fx');
-let L = [], floor = 0;
+const logo = $q('#il'), name = $q('#name'), aim = $q('#aim'), rings = $q('#aimrings');
+let L = [];
 const WORDS = () => innerWidth / innerHeight < .8 ? ['TAKE', 'DOWN', 'TRACKER'] : ['TAKEDOWN', 'TRACKER'];
-const rand = i => { const x = Math.sin(i * 91.7 + 4.1) * 43758.5453; return x - Math.floor(x); };
 const setName = () => {
-  const old = L.map(l => ({ man: l.man, s: l.s })), words = WORDS();
+  const old = L.map(l => l.man), words = WORDS();
   name.innerHTML = words.map(w => `<span class="ln">${[...w].map(c => `<span class="lt"><i>${c}</i></span>`).join('')}</span>`).join('');
   const box = name.clientWidth, sh = stage.clientHeight, rows = [...name.children], cap = Math.min(sh * .52 / rows.length, 260);
   name.style.fontSize = '100px';
   // every line runs the full width; a wide screen stretches the letters, as extended type does
   rows.forEach(r => { const nw = [...r.children].reduce((a, c) => a + c.offsetWidth, 0), fs = Math.min(box / nw * 100, cap / .70); r.style.fontSize = fs + 'px'; r.style.setProperty('--sx', box / (nw * fs / 100)); });
-  const sr = stage.getBoundingClientRect(); floor = sh;
+  const sr = stage.getBoundingClientRect();
   L = [...name.querySelectorAll('.lt')].map((n, i) => {
     const b = n.getBoundingClientRect();
-    return { n, g: n.firstChild, i, x: b.left - sr.left + b.width / 2, y: b.top - sr.top + b.height / 2, w: b.width, h: b.height, s: old[i]?.s || 0, man: old[i]?.man || false, was: false,
-      rot: (rand(i) - .5) * 210, v0: 320 + rand(i + 9) * 420, lift: rand(i + 77) * b.height * .22 };
+    return { n, x: b.left - sr.left + b.width / 2, y: b.top - sr.top + b.height / 2, w: b.width, h: b.height, man: old[i] || false, was: false };
   });
-  // fallen letters spread along the floor instead of piling up under their own column
-  [...L].sort((a, b) => a.x - b.x).forEach((l, r) => { const m = L[0].w * .45; l.dx = lerp(m, stage.clientWidth - m, r / (L.length - 1)) - l.x; });
-  // firing order looks picked, not left to right
-  const ord = L.map(l => l.i).sort((a, b) => rand(a + 13) - rand(b + 13)); ord.forEach((k, j) => L[k].at = lerp(...TL.shots, j / (L.length - 1))); L.ord = ord;
-};
-const GRAV = 2900;
-const pose = l => {
-  const fd = Math.max(20, floor - l.y - l.h * .36 - l.lift), T = (l.v0 + Math.sqrt(l.v0 ** 2 + 2 * GRAV * fd)) / GRAV, t = l.s;
-  let y, k; if (t < T) { y = -l.v0 * t + .5 * GRAV * t * t; k = t / T; } else { const b = t - T, v = 380; y = fd - Math.max(0, v * b - .5 * GRAV * b * b); k = 1; }
-  l.g.style.transform = t <= 0 ? '' : `translate(${(l.dx * Math.min(1, k)).toFixed(1)}px,${y.toFixed(1)}px) rotate(${(l.rot * k).toFixed(1)}deg)`;
+  L.forEach((l, i) => l.at = lerp(...TL.shots, i / (L.length - 1)));   // in reading order
 };
 const A = { x: 0, y: 0, tx: 0, ty: 0, kick: 0, set: false };
-const fire = l => {
-  A.x = A.tx = l.x; A.y = A.ty = l.y; A.kick = 1;
-  const ping = document.createElement('b'); ping.className = 'ping'; ping.style.cssText = `left:${l.x}px;top:${l.y}px`; FX.append(ping);
-  ping.animate([{ transform: 'translate(-50%,-50%) scale(.2)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(2.6)', opacity: 0 }], { duration: 420, easing: 'cubic-bezier(.1,.7,.2,1)' }).onfinish = () => ping.remove();
-  for (let k = 0; k < 11; k++) {
-    const s = document.createElement('b'), a = Math.random() * 6.28, d = 60 + Math.random() * 190, z = 4 + Math.random() * 13; s.className = 'shard';
-    s.style.cssText = `left:${l.x}px;top:${l.y}px;width:${z}px;height:${z * (.4 + Math.random())}px;background:${k % 4 ? '#211e1f' : 'var(--fire)'}`; FX.append(s);
-    s.animate([{ transform: 'translate(-50%,-50%)' }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) rotate(${a * 200}deg)`, offset: .45 }, { transform: `translate(${Math.cos(a) * d * 1.25}px,${Math.sin(a) * d + 420}px) rotate(${a * 420}deg)`, opacity: 0 }], { duration: 760, easing: 'cubic-bezier(.15,.6,.4,1)' }).onfinish = () => s.remove();
-  }
-  name.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-5px,4px)' }, { transform: 'translate(3px,-2px)' }, { transform: 'translate(0,0)' }], { duration: 130 });
-};
 const shoot = (t, dt) => {
   const on = t > TL.blob[0] && t < TL.sheet[1]; logo.style.visibility = on ? 'visible' : 'hidden'; if (!on) return;
   if (t < TL.shots[0] - .15) L.forEach(l => l.man = false);
   let next = null;
-  for (const k of L.ord) { const l = L[k], hit = l.man || t >= l.at; if (!hit && !next) next = l;
-    if (hit && !l.was) { l.was = true; if (t < TL.sheet[1]) fire(l); } if (!hit) l.was = false;
-    l.n.classList.toggle('hit', hit); const s = clamp(l.s + dt * (hit ? 1 : -2.4), 0, 1.6); if (s !== l.s) { l.s = s; pose(l); } }
-  if (A.kick < .35) { A.tx = next ? next.x : W / 2; A.ty = next ? next.y : H * .5; if (t < TL.shots[0] - .2) { A.tx = W / 2; A.ty = H * .5; } }
+  // the slide itself is a CSS transition on .hit, so it also runs backwards when scrolling up
+  for (const l of L) { const hit = l.man || t >= l.at; if (!hit && !next) next = l; if (hit !== l.was) { l.was = hit; l.n.classList.toggle('hit', hit); if (hit) A.kick = 1; } }
+  { A.tx = next ? next.x : W / 2; A.ty = next ? next.y : H * .5; if (t < TL.shots[0] - .2) { A.tx = W / 2; A.ty = H * .5; } }
   if (!A.set) { A.x = A.tx; A.y = A.ty; A.set = true; }
-  const f = 1 - Math.exp(-dt * 11); A.x += (A.tx - A.x) * f; A.y += (A.ty - A.y) * f; A.kick *= Math.exp(-dt * 9);
-  aim.style.setProperty('--x', A.x.toFixed(1) + 'px'); aim.style.setProperty('--y', A.y.toFixed(1) + 'px'); rings.style.transform = `translate(-50%,-50%) scale(${(1 + A.kick * .16).toFixed(3)})`;
+  const f = 1 - Math.exp(-dt * 7); A.x += (A.tx - A.x) * f; A.y += (A.ty - A.y) * f; A.kick *= Math.exp(-dt * 9);
+  aim.style.setProperty('--x', A.x.toFixed(1) + 'px'); aim.style.setProperty('--y', A.y.toFixed(1) + 'px'); rings.style.transform = `translate(-50%,-50%) scale(${(1 - A.kick * .12).toFixed(3)})`;
 };
 logo.addEventListener('pointerdown', e => {
   const r = stage.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
@@ -314,7 +291,7 @@ const size = () => {
   D = Math.min(devicePixelRatio || 1, 1.75); W = stage.clientWidth; H = stage.clientHeight; cv.width = Math.round(W * D); cv.height = Math.round(H * D); drawn = '';
   if (G) scenery().catch(console.error);
 };
-const relayout = () => { measure(); layout(); setName(); L.forEach(pose); A.set = false; };
+const relayout = () => { measure(); layout(); setName(); A.set = false; };
 addEventListener('resize', () => { if (gl) size(); relayout(); last = -1; });
 document.fonts.load('900 100px Archivo', 'TAKEDOWN').catch(() => {}).then(() => { relayout(); last = -1; });
 if (gl) { size(); relayout(); cur = at(); layers(cur); requestAnimationFrame(loop); init().catch(e => { console.error('intro:', e); G = null; root.classList.add('intro-static'); relayout(); }); } else relayout();
