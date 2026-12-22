@@ -6,7 +6,7 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, t)
 const seg = (x, a, b) => clamp((x - a) / (b - a)), ease = t => t * t * (3 - 2 * t), out = t => 1 - (1 - t) ** 3, inOut = t => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
 
 // ---- timeline, in screens of scroll ---------------------------------------
-const TL = { scene: [.3, 4.1], blob: [4.4, 5.55], shots: [5.75, 7.75], sheet: [8.2, 9.2], panel: [9.3, 10], end: 10.7 };
+const TL = { scene: [.3, 4.1], blob: [4.4, 5.55], shots: [5.9, 7.3], rise: 7.7, sheet: [8.2, 9.2], panel: [9.3, 10], end: 10.7 };
 intro.style.setProperty('--len', TL.end + 1);
 
 const gl = !REDUCE && cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
@@ -189,39 +189,52 @@ const draw = (t, T) => {
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 };
 
-// ---- the name, shot down -----------------------------------------------------------
-const logo = $q('#il'), name = $q('#name'), aim = $q('#aim'), rings = $q('#aimrings');
-let L = [];
+// ---- TAKEDOWN TRACKER loses its vowels -----------------------------------------------
+// Choreography follows the graphichunters loader: aim, fire, the letter flashes orange and goes, the gap closes, the rest slides up.
+const logo = $q('#il'), name = $q('#name'), aim = $q('#aim');
+let L = [], V = [], gone = 9;                                  // every letter, the vowels, time since the last shot
 const WORDS = () => innerWidth / innerHeight < .8 ? ['TAKE', 'DOWN', 'TRACKER'] : ['TAKEDOWN', 'TRACKER'];
 const setName = () => {
-  const old = L.map(l => l.man), words = WORDS();
-  name.innerHTML = words.map(w => `<span class="ln">${[...w].map(c => `<span class="lt"><i>${c}</i></span>`).join('')}</span>`).join('');
+  const old = L, words = WORDS();
+  name.innerHTML = words.map(w => `<span class="ln">${[...w].map((c, i) => `<span class="lt" style="--i:${i}"><i>${c}</i></span>`).join('')}</span>`).join('');
   const box = name.clientWidth, sh = stage.clientHeight, rows = [...name.children], cap = Math.min(sh * .52 / rows.length, 260);
   name.style.fontSize = '100px';
   // every line runs the full width; a wide screen stretches the letters, as extended type does
   rows.forEach(r => { const nw = [...r.children].reduce((a, c) => a + c.offsetWidth, 0), fs = Math.min(box / nw * 100, cap / .70); r.style.fontSize = fs + 'px'; r.style.setProperty('--sx', box / (nw * fs / 100)); });
-  const sr = stage.getBoundingClientRect();
-  L = [...name.querySelectorAll('.lt')].map((n, i) => {
-    const b = n.getBoundingClientRect();
-    return { n, x: b.left - sr.left + b.width / 2, y: b.top - sr.top + b.height / 2, w: b.width, h: b.height, man: old[i] || false, was: false };
-  });
-  L.forEach((l, i) => l.at = lerp(...TL.shots, i / (L.length - 1)));   // in reading order
+  const sr = stage.getBoundingClientRect(); L = [];
+  rows.forEach((r, row) => [...r.children].forEach((n, i) => {
+    const b = n.getBoundingClientRect(), o = old[L.length] || {};
+    L.push({ n, row, i, vowel: /[AEIOU]/.test(n.textContent), x0: b.left - sr.left + b.width / 2, y: b.top - sr.top + b.height / 2, w: b.width, h: b.height, lw: n.offsetWidth, k: b.width / n.offsetWidth, dx: 0, hit: o.hit, man: o.man });
+  }));
+  V = L.filter(l => l.vowel); V.forEach((l, i) => l.at = lerp(...TL.shots, i / (V.length - 1)));
+  aim.style.setProperty('--d', Math.max(L[0].h * 2.1, 120) + 'px'); place();
 };
-const A = { x: 0, y: 0, tx: 0, ty: 0, kick: 0, set: false };
+// both sides close in on the gap, so each word stays centred
+const place = shot => L.forEach(l => {
+  l.dx = V.reduce((a, v) => a + (v.hit && v.row === l.row && v !== l ? Math.sign(v.i - l.i) * v.lw / 2 : 0), 0);
+  l.n.style.transitionDelay = shot && shot.row === l.row ? `${(.02 + .03 * Math.abs(shot.i - l.i)).toFixed(2)}s` : '0s';
+  l.n.style.transform = l.dx ? `translateX(${l.dx.toFixed(2)}px)` : ''; l.n.classList.toggle('hit', !!l.hit);
+});
+const A = { x: 0, y: 0, tx: 0, ty: 0, kick: 0, o: 0 };
+const fire = l => { l.hit = true; A.kick = 1; gone = 0; place(l); };
 const shoot = (t, dt) => {
-  const on = t > TL.blob[0] && t < TL.sheet[1]; logo.style.visibility = on ? 'visible' : 'hidden'; if (!on) return;
-  if (t < TL.shots[0] - .15) L.forEach(l => l.man = false);
-  let next = null;
-  // the slide itself is a CSS transition on .hit, so it also runs backwards when scrolling up
-  for (const l of L) { const hit = l.man || t >= l.at; if (!hit && !next) next = l; if (hit !== l.was) { l.was = hit; l.n.classList.toggle('hit', hit); if (hit) A.kick = 1; } }
-  { A.tx = next ? next.x : W / 2; A.ty = next ? next.y : H * .5; if (t < TL.shots[0] - .2) { A.tx = W / 2; A.ty = H * .5; } }
-  if (!A.set) { A.x = A.tx; A.y = A.ty; A.set = true; }
-  const f = 1 - Math.exp(-dt * 7); A.x += (A.tx - A.x) * f; A.y += (A.ty - A.y) * f; A.kick *= Math.exp(-dt * 9);
-  aim.style.setProperty('--x', A.x.toFixed(1) + 'px'); aim.style.setProperty('--y', A.y.toFixed(1) + 'px'); rings.style.transform = `translate(-50%,-50%) scale(${(1 - A.kick * .12).toFixed(3)})`;
+  const on = t > TL.blob[0] && t < TL.sheet[1]; logo.style.visibility = on ? 'visible' : 'hidden';
+  if (t < TL.blob[1]) V.forEach(l => l.man = false);
+  const past = t > TL.sheet[0] + .4, back = V.filter(l => l.hit && !l.man && t < l.at), skip = past && V.some(l => !l.hit);
+  if (back.length) { back.forEach(l => l.hit = false); place(); } if (skip) { V.forEach(l => l.hit = true); place(); }
+  // it stays on a letter for a beat after firing; a fast scroll shortens every pause
+  gone += dt; const next = V.find(l => !l.hit), rush = V.filter(l => !l.hit && t >= l.at).length > 1 ? .5 : 1;
+  name.classList.toggle('up', past || !next && t >= TL.rise && gone > .55); if (!on) return;
+  const show = t > TL.shots[0] - .4 && (next || gone < .12);
+  if (!next || t < TL.shots[0] - .4) { if (A.o < .02) { A.x = W * 1.05; A.y = L[0].y; } } else { A.tx = next.x0 + next.dx * next.k; A.ty = next.y; }
+  if (show && gone > .22 * rush) { const f = 1 - Math.exp(-dt * 9 / rush); A.x += (A.tx - A.x) * f; A.y += (A.ty - A.y) * f; }
+  if (next && t >= next.at && gone > .6 * rush && A.o > .9 && Math.hypot(A.tx - A.x, A.ty - A.y) < 4) fire(next);
+  A.o = clamp(A.o + dt * (show ? 4 : -5)); A.kick *= Math.exp(-dt * 13);
+  aim.style.opacity = A.o.toFixed(2); aim.style.transform = `translate(${A.x.toFixed(1)}px,${A.y.toFixed(1)}px) scale(${(1 - A.kick * .09).toFixed(3)})`;
 };
 logo.addEventListener('pointerdown', e => {
   const r = stage.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-  const l = L.find(l => !l.was && Math.abs(x - l.x) < l.w / 2 && Math.abs(y - l.y) < l.h / 2); if (l) l.man = true;
+  const l = V.find(l => !l.hit && Math.abs(x - l.x0 - l.dx * l.k) < l.w / 2 && Math.abs(y - l.y) < l.h / 2); if (l) { l.man = true; fire(l); }
 });
 
 // ---- page layers tied to the same timeline ---------------------------------------
@@ -291,7 +304,7 @@ const size = () => {
   D = Math.min(devicePixelRatio || 1, 1.75); W = stage.clientWidth; H = stage.clientHeight; cv.width = Math.round(W * D); cv.height = Math.round(H * D); drawn = '';
   if (G) scenery().catch(console.error);
 };
-const relayout = () => { measure(); layout(); setName(); A.set = false; };
+const relayout = () => { measure(); layout(); setName(); };
 addEventListener('resize', () => { if (gl) size(); relayout(); last = -1; });
 document.fonts.load('900 100px Archivo', 'TAKEDOWN').catch(() => {}).then(() => { relayout(); last = -1; });
 if (gl) { size(); relayout(); cur = at(); layers(cur); requestAnimationFrame(loop); init().catch(e => { console.error('intro:', e); G = null; root.classList.add('intro-static'); relayout(); }); } else relayout();
