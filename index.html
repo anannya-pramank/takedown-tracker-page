@@ -8,7 +8,7 @@
 <title>Takedown Tracker</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Slab:wght@500;800;900&family=Epilogue:wght@400;500;700&family=Permanent+Marker&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Inter:wght@400;500;600;700;800&family=Anton&family=VT323&display=swap">
 <style>
 /* Layout: newspaper masthead on grey stock; figures are torn paper scraps that "boil" like stop-motion; one chalkboard panel for the timeline. Single committed paper theme. */
 :root{
@@ -181,29 +181,47 @@ svg.pencil{position:absolute;left:-9px;top:-9px;pointer-events:none;overflow:vis
 .chip button{all:unset;cursor:pointer;font-size:18px;line-height:1;padding:0 6px}
 .chip button:focus-visible{outline:2px solid var(--ink)}
 </style>
+<link rel="stylesheet" href="intro.css">
 </head>
 <body>
 
 
-<div class="wrap">
-  <header class="mast">
-    <div class="mast-top"><span>India · Free speech data</span></div>
-    <h1>Takedown Tracker</h1>
-    <div class="bar">
-      <nav aria-label="Sections">
-        <a href="#law">The law</a><a href="#timeline">Timeline</a><a href="#who">Who orders</a><a href="#what">What goes</a><a href="#platforms">Platforms</a><a href="#film">Film &amp; OTT</a><a href="#records">Records</a>
-      </nav>
-      <span class="stamp"><span data-k="total"></span>&nbsp;records · 3 datasets</span>
+<div id="intro">
+  <div id="stage">
+    <header id="ih">
+      <div class="imark" aria-hidden="true">403</div>
+      <nav aria-label="Sections"><a href="#law">The law</a><a href="#timeline">Timeline</a><a href="#who">Who orders</a><a href="#platforms">Platforms</a><a href="#film">Film</a></nav>
+      <div class="icard"><b>Read<br>the record</b><p><span data-k="total"></span> entries on what was pulled offline in India, <span data-k="range"></span>.</p><a href="#records">Open records</a></div>
+      <div class="iword"><small>Content blocking in India</small><h1>Takedown<span> Tracker</span></h1></div>
+    </header>
+    <div id="it">
+      <div class="tz"><i class="ring" style="--k:3.1"></i><i class="ring" style="--k:4.6"></i><i class="ring" style="--k:6.4"></i><i class="hx"></i><i class="hy"></i></div>
+      <div class="tz"><h2 class="tt"><span>We track</span><span>what they</span><span class="split"><i>Take</i> <i>down</i></span></h2></div>
+      <div class="tin">India,<br>[ IN ]</div>
+      <div class="oval" aria-hidden="true">BLOCKED</div>
+      <p class="tnote"><em><span data-k="blocks"></span> blocking entries.</em> <span data-k="plat"></span> platform restrictions. <span data-k="films"></span> films, series and OTT services.</p>
     </div>
-  </header>
-
-  <div class="hero">
-    <div style="display:grid;gap:16px">
-      <span class="eyebrow">Macro view · India · <span data-k="range"></span></span>
-      <h2>What got <em>pulled offline</em>, under which law, and on whose order.</h2>
+    <canvas id="gl" aria-hidden="true"></canvas>
+    <p class="icap" data-at="1.2,1.85">A page loads. The line is open.</p>
+    <p class="icap k" data-at="2.45,4.35">Then the blocks arrive. <b data-k="blocks"></b> on record.</p>
+    <p class="icap" id="it2" data-at="6.7,7.75">Kept on record</p>
+    <div id="is">
+      <div class="top"><span>Browse</span><span>Three datasets</span></div>
+      <h2>Pick what came down</h2>
+      <div id="ip" role="group" aria-label="Browse by category">
+        <div class="ihead"><span>Browse by category</span><span>Drag, or use the arrow keys</span></div>
+        <div id="track"></div>
+        <div id="ilabel" aria-live="polite"></div>
+        <div class="ictl"><div><button type="button" id="iprev" aria-label="Previous category">←</button><button type="button" id="inext" aria-label="Next category">→</button></div><button type="button" id="iopen"></button></div>
+      </div>
     </div>
-    <div class="scraps" id="scraps"></div>
   </div>
+</div>
+
+<div class="wrap">
+  <section id="numbers" aria-label="Totals">
+    <div class="scraps" id="scraps"></div>
+  </section>
 
   <section id="law">
     <div class="sec-head">
@@ -523,13 +541,13 @@ const chalkBars = (id, rows, h, title, specOf) => {
     const c = v === max ? cols[1] : cols[i % 2 ? 2 : 0];
     return `<g class="bar"${v ? fig({ ...specOf(key), n: v }) : ''}><rect class="hit" x="${pad + i * bw}" y="${y - 30}" width="${bw}" height="${base - y + 58}" fill="transparent"/>
       <rect x="${x}" y="${y}" width="${w}" height="${bh}" fill="url(#hatch${i % 3})" stroke="${c}" stroke-width="3" filter="url(#chalk)" style="color:${c}"/>
-      <text x="${x + w / 2}" y="${y - 8}" text-anchor="middle" font-family="Roboto Slab, serif" font-weight="800" font-size="18" fill="#f4f1e8">${v}</text>
-      <text x="${x + w / 2}" y="${base + 24}" text-anchor="middle" font-family="Permanent Marker, cursive" font-size="16" fill="#cfcabd">${k}</text></g>`;
+      <text x="${x + w / 2}" y="${y - 8}" text-anchor="middle" font-family="Space Mono, monospace" font-weight="700" font-size="18" fill="#f4f1e8">${v}</text>
+      <text x="${x + w / 2}" y="${base + 24}" text-anchor="middle" font-family="Space Mono, monospace" font-size="16" fill="#cfcabd">${k}</text></g>`;
   }).join('');
   const hatch = [0, 1, 2].map(i => `<pattern id="hatch${i}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(${35 + i * 12})"><line x1="0" y1="0" x2="0" y2="7" stroke="currentColor" stroke-width="2.6" opacity=".85"/></pattern>`).join('');
   $(id).innerHTML = `<svg viewBox="0 0 ${W} ${h}" role="group" aria-label="${title}">
     <defs>${hatch}<filter id="chalk" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="4"/></filter></defs>
-    <text x="${pad}" y="20" font-family="Permanent Marker, cursive" font-size="15" fill="#f3c22c">${title}</text>
+    <text x="${pad}" y="20" font-family="Space Mono, monospace" font-size="15" fill="#f3c22c">${title}</text>
     <line x1="${pad - 6}" y1="${base}" x2="${W - pad + 6}" y2="${base}" stroke="#f4f1e8" stroke-width="2" filter="url(#chalk)"/>${bars}</svg>`;
 };
 // two-digit year labels once the axis gets crowded
@@ -735,6 +753,7 @@ setTab('blocks');
 // shared with the optional chat panel (local build)
 window.TRACKER = { S, FIG, DATA };
 </script>
+<script src="intro.js"></script>
 
 </body>
 </html>
